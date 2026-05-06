@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event Order Dashboard</title>
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-mark">EO</div>
+      <nav class="nav-list" aria-label="Dashboard navigation">
+        <a class="nav-item active" href="/dashboard">Overview</a>
+        <a class="nav-item" href="#products">Products</a>
+        <a class="nav-item" href="#orders">Orders</a>
+        <a class="nav-item" href="#events">Events</a>
+        <a class="nav-item" href="#logs">Kafka Logs</a>
+      </nav>
+      <div class="theme-box">Theme Light</div>
+    </aside>
+
+    <main class="dashboard">
+      <header class="topbar">
+        <div>
+          <h1>Event Order Dashboard</h1>
+          <p>Spring Boot &middot; Kafka &middot; Redis &middot; PostgreSQL &middot; Docker</p>
+        </div>
+        <div class="health-pills" aria-label="Service health">
+          <span class="pill ok">API <b th:text="${dashboard.health.api}">Online</b></span>
+          <span class="pill ok">Kafka <b th:text="${dashboard.health.kafka}">Connected</b></span>
+          <span class="pill ok">Redis <b th:text="${dashboard.health.redis}">Active</b></span>
+          <span class="pill ok">PostgreSQL <b th:text="${dashboard.health.postgres}">Connected</b></span>
+        </div>
+      </header>
+
+      <section class="alerts" aria-live="polite">
+        <div class="alert success" th:if="${successMessage}" th:text="${successMessage}"></div>
+        <div class="alert error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+      </section>
+
+      <section class="stats-grid" aria-label="Dashboard stats">
+        <article class="stat-card">
+          <span class="stat-icon blue">BOX</span>
+          <div><p>Total Products</p><strong th:text="${dashboard.stats.totalProducts}">0</strong></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon green">CART</span>
+          <div><p>Total Orders</p><strong th:text="${dashboard.stats.totalOrders}">0</strong></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon orange">TIME</span>
+          <div><p>Pending Events</p><strong th:text="${dashboard.stats.pendingEvents}">0</strong></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon purple">OK</span>
+          <div><p>Completed Orders</p><strong th:text="${dashboard.stats.completedOrders}">0</strong></div>
+        </article>
+      </section>
+
+      <section class="main-grid">
+        <article class="panel products-panel" id="products">
+          <div class="panel-title"><h2>Products</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Product Name</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                <tr th:each="product : ${dashboard.products}">
+                  <td><span class="product-icon" th:text="${product.icon}">box</span><span th:text="${product.name}">Product</span></td>
+                  <td th:text="${#numbers.formatCurrency(product.price)}">$0.00</td>
+                  <td th:text="${product.stock}">0</td>
+                  <td><span class="badge active" th:text="${product.active ? 'ACTIVE' : 'INACTIVE'}">ACTIVE</span></td>
+                  <td><button class="link-button" type="button" th:attr="data-product-id=${product.id}">Create Order</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel create-panel">
+          <div class="panel-title"><h2>Create Order</h2></div>
+          <form class="order-form" method="post" action="/orders" th:object="${createOrderRequest}">
+            <label>User ID<input th:field="*{userId}" placeholder="Enter user ID" autocomplete="off"></label>
+            <label>Product
+              <select th:field="*{productId}">
+                <option value="">Select a product</option>
+                <option th:each="product : ${dashboard.products}" th:value="${product.id}" th:text="${product.name}">Product</option>
+              </select>
+            </label>
+            <label>Quantity<input th:field="*{quantity}" type="number" min="1" step="1"></label>
+            <button class="primary-button" type="submit">Create Order</button>
+          </form>
+        </article>
+
+        <article class="panel orders-panel" id="orders">
+          <div class="panel-title"><h2>Recent Orders</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Order ID</th><th>User ID</th><th>Total Amount</th><th>Status</th><th>Created At</th></tr>
+              </thead>
+              <tbody>
+                <tr th:if="${#lists.isEmpty(dashboard.recentOrders)}"><td colspan="5">No orders yet</td></tr>
+                <tr th:each="order : ${dashboard.recentOrders}">
+                  <td th:text="${order.orderNumber}">ORD</td>
+                  <td th:text="${order.userId}">USR</td>
+                  <td th:text="${#numbers.formatCurrency(order.totalAmount)}">$0.00</td>
+                  <td><span class="badge" th:classappend="${order.status.name().toLowerCase()}" th:text="${order.status}">CREATED</span></td>
+                  <td th:text="${#temporals.format(order.createdAt, 'MMM dd, yyyy HH:mm:ss')}">now</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel flow-panel" id="events">
+          <div class="panel-title"><h2>Event Flow</h2></div>
+          <div class="event-flow">
+            <div class="flow-step done"><span>1</span><b>Order Created</b><small>Request received</small></div>
+            <div class="flow-line"></div>
+            <div class="flow-step done"><span>2</span><b>Kafka Event Published</b><small>orders.topic</small></div>
+            <div class="flow-line"></div>
+            <div class="flow-step done"><span>3</span><b>Consumer Received</b><small>consumer group</small></div>
+            <div class="flow-line"></div>
+            <div class="flow-step done"><span>4</span><b>Order Processed</b><small>notification saved</small></div>
+          </div>
+        </article>
+
+        <article class="panel logs-panel" id="logs">
+          <div class="panel-title"><h2>Kafka Event Logs</h2></div>
+          <div class="event-terminal">
+            <p th:if="${#lists.isEmpty(dashboard.eventLogs)}">No event logs yet</p>
+            <p th:each="log : ${dashboard.eventLogs}">
+              <time th:text="${#temporals.format(log.timestamp, 'HH:mm:ss.SSS')}">00:00:00</time>
+              <span th:text="${log.level}">INFO</span>
+              <b th:text="${log.eventType}">Event</b>
+              <small th:text="${log.topic}">orders.topic</small>
+              <small th:text="${log.key}">key</small>
+              <em th:text="${log.status}">SUCCESS</em>
+            </p>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+  <script th:src="@{/js/dashboard.js}"></script>
+</body>
+</html>
